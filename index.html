@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22%E6%B1%BD%E8%BB%8A%E9%87%8C%E7%A8%8B%E7%B4%80%E9%8C%84%E5%99%A8%20V2%22%2C%22short_name%22%3A%22%E9%87%8C%E7%A8%8B%E7%B4%80%E9%8C%84%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230f172a%22%2C%22theme_color%22%3A%22%230f172a%22%7D" />
+  <title>汽車里程紀錄器 V2（離線版）</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: #475569;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 88px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    h1 { font-size: 17px; margin: 0; font-weight: 700; }
+    .badges { display: flex; gap: 6px; font-size: 12px; }
+    .badge { padding: 4px 8px; border-radius: 999px; font-weight: 700; }
+    .b-off { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #f59e0b; }
+    .b-on { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid #22c55e; }
+    .b-pend { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #ef4444; }
+
+    .container { max-width: 720px; margin: 0 auto; padding: 12px 14px; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .tab-btn {
+      padding: 10px 6px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--accent-dark); color: #fff; border-color: var(--accent); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .card-title { font-size: 15px; font-weight: 700; margin: 0 0 10px 0; color: var(--accent); }
+    .field { margin-bottom: 12px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
+    input, select {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .quick-list {
+      max-height: 150px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+      margin-top: 6px;
+    }
+    .quick-item {
+      padding: 9px 12px;
+      border-bottom: 1px solid rgba(71, 85, 105, 0.4);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+    }
+    .quick-item:last-child { border-bottom: none; }
+    .quick-item:hover, .quick-item.selected { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
+
+    .calc-box {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .calc-val { font-size: 19px; font-weight: 800; color: var(--accent); }
+
+    .event-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+    .event-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 6px 2px;
+      border-bottom: 1px solid rgba(71, 85, 105, 0.35);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .event-row:last-child { border-bottom: none; }
+    .event-row input[type="checkbox"] { width: 18px; height: 18px; margin-top: 1px; flex-shrink: 0; }
+
+    .btn {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 11px;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-primary { background: var(--accent-dark); color: #fff; }
+    .btn-success { background: #15803d; color: #fff; }
+    .btn-warn { background: #b45309; color: #fff; }
+    .btn-secondary { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: #991b1b; color: #fff; }
+    .btn-sm { padding: 8px 10px; font-size: 13px; width: auto; }
+    .row-flex { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    .rec-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .rec-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .rec-title { font-size: 15px; font-weight: 700; }
+    .rec-km { font-size: 15px; font-weight: 800; color: #4ade80; }
+    .rec-meta { font-size: 13px; color: var(--muted); line-height: 1.5; margin-bottom: 8px; }
+    .keep-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #fbbf24; font-weight: 700; cursor: pointer; }
+    .keep-check input { width: 17px; height: 17px; }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #020617;
+      color: #fff;
+      border: 1px solid var(--accent);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      z-index: 99;
+      display: none;
+      max-width: 92vw;
+      text-align: center;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🚗 汽車里程紀錄器 V2</h1>
+    <div class="badges">
+      <span id="netBadge" class="badge b-off">離線</span>
+      <span id="pendBadge" class="badge b-pend">待同步: 0</span>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="tabs">
+      <button id="tabEntry" class="tab-btn active" onclick="switchTab('entry')">新增/編輯</button>
+      <button id="tabList" class="tab-btn" onclick="switchTab('list')">清單/轉移</button>
+      <button id="tabCfg" class="tab-btn" onclick="switchTab('cfg')">客戶/行事曆</button>
+    </div>
+
+    <!-- 分頁 1：新增 / 編輯 -->
+    <div id="viewEntry">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h2 id="formTitle" class="card-title" style="margin:0;">新增里程紀錄</h2>
+          <button id="cancelEditBtn" class="btn btn-secondary btn-sm hidden" onclick="resetForm()">取消編輯</button>
+        </div>
+        <input type="hidden" id="editId" />
+
+        <div class="field">
+          <label for="dateInput">日期</label>
+          <input type="date" id="dateInput" onchange="onDateOrEventsChanged()" />
+        </div>
+
+        <div class="field">
+          <label for="clientSearchInput">拜訪客戶名（輸入篩選後點選，或直接按新增）</label>
+          <div class="row-flex" style="margin-bottom:6px;">
+            <input type="text" id="clientSearchInput" placeholder="輸入關鍵字快速篩選或輸入新客戶..." oninput="renderQuickClients()" style="flex:1;" />
+            <button type="button" class="btn btn-secondary btn-sm" onclick="addClientFromForm()">+ 新增至清單</button>
+          </div>
+          <input type="hidden" id="selectedClientVal" />
+          <div id="selectedClientDisplay" style="font-size:13px; color:#38bdf8; margin-bottom:4px;">目前選擇：尚未選擇</div>
+          <div id="quickClientList" class="quick-list"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="startKmInput">起始里程（自動帶入最高結束里程）</label>
+            <input type="number" id="startKmInput" inputmode="numeric" oninput="updateCalc()" />
+          </div>
+          <div class="field">
+            <label for="endKmInput">結束里程</label>
+            <input type="number" id="endKmInput" inputmode="numeric" placeholder="熄火後輸入" oninput="updateCalc()" />
+          </div>
+        </div>
+
+        <div class="calc-box">
+          <span>里程數（結束 - 起始）</span>
+          <span id="calcKmText" class="calc-val">--</span>
+        </div>
+
+        <div class="field">
+          <label>勾選當日 Google 行事曆 / Teams 行程（自動組成 home;行程;）</label>
+          <div id="dayEventsBox" class="event-box"></div>
+          <label for="reportInput">報表用</label>
+          <input type="text" id="reportInput" value="home;" />
+        </div>
+
+        <button type="button" class="btn btn-primary" onclick="saveRecord()">💾 儲存（離線存本機・有網同步）</button>
+      </div>
+    </div>
+
+    <!-- 分頁 2：清單與報帳轉移 -->
+    <div id="viewList" class="hidden">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+          <div>
+            <div style="font-size:13px; color:var(--muted);">本機紀錄：<strong id="recCountText">0</strong> 筆｜總里程：<strong id="recSumText">0</strong> km</div>
+            <div style="font-size:12px; color:#fbbf24; margin-top:2px;">勾選「保留此日期」，其餘紀錄按轉移會搬至「工作表2」並清本機已搬移紀錄</div>
+          </div>
+          <button type="button" class="btn btn-success btn-sm" onclick="syncNow()">☁️ 同步</button>
+        </div>
+        <button type="button" class="btn btn-warn" onclick="transferToSheet2()">📦 將「未勾選日期」轉移至工作表2（並清本機已轉移）</button>
+      </div>
+      <div id="recordsListContainer"></div>
+    </div>
+
+    <!-- 分頁 3：客戶清單、行事曆快取與設定 -->
+    <div id="viewCfg" class="hidden">
+      <div class="card">
+        <h2 class="card-title">Google Apps Script 網址</h2>
+        <div class="field">
+          <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div class="row-flex">
+          <button type="button" class="btn btn-primary btn-sm" onclick="saveGasUrl()">儲存網址</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="pullClients()">⬇️ 拉取客戶清單</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="pullCalendarEvents()">📅 更新行事曆快取</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">客戶清單管理（同步時寫入「客戶清單」A 欄）</h2>
+        <div class="row-flex" style="margin-bottom:10px;">
+          <input type="text" id="cfgNewClientInput" placeholder="輸入新客戶名稱" style="flex:1;" />
+          <button type="button" class="btn btn-primary btn-sm" onclick="addClientFromCfg()">新增</button>
+        </div>
+        <div id="cfgClientsContainer"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">本機維護</h2>
+        <button type="button" class="btn btn-danger btn-sm" onclick="clearAllLocal()">清除本機所有快取資料</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const KEYS = {
+      RECORDS: 'km_v2_records',
+      CLIENTS: 'km_v2_clients',
+      EVENTS: 'km_v2_cal_events',
+      GAS_URL: 'km_v2_gas_url',
+      KEEP_DATES: 'km_v2_keep_dates'
+    };
+
+    let db = {
+      records: [],
+      clients: [],
+      eventsByDate: {},
+      gasUrl: '',
+      keepDates: []
+    };
+
+    function toast(msg, ms = 2400) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { el.style.display = 'none'; }, ms);
+    }
+
+    function todayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function loadDb() {
+      try { db.records = JSON.parse(localStorage.getItem(KEYS.RECORDS) || '[]'); } catch { db.records = []; }
+      try { db.clients = JSON.parse(localStorage.getItem(KEYS.CLIENTS) || '[]'); } catch { db.clients = []; }
+      try { db.eventsByDate = JSON.parse(localStorage.getItem(KEYS.EVENTS) || '{}'); } catch { db.eventsByDate = {}; }
+      try { db.keepDates = JSON.parse(localStorage.getItem(KEYS.KEEP_DATES) || '[]'); } catch { db.keepDates = []; }
+      db.gasUrl = localStorage.getItem(KEYS.GAS_URL) || '';
+      document.getElementById('gasUrlInput').value = db.gasUrl;
+    }
+
+    function saveDb() {
+      localStorage.setItem(KEYS.RECORDS, JSON.stringify(db.records));
+      localStorage.setItem(KEYS.CLIENTS, JSON.stringify(db.clients));
+      localStorage.setItem(KEYS.EVENTS, JSON.stringify(db.eventsByDate));
+      localStorage.setItem(KEYS.KEEP_DATES, JSON.stringify(db.keepDates));
+      localStorage.setItem(KEYS.GAS_URL, db.gasUrl);
+      updateBadges();
+    }
+
+    function updateBadges() {
+      const netEl = document.getElementById('netBadge');
+      if (navigator.onLine) {
+        netEl.textContent = '有網路';
+        netEl.className = 'badge b-on';
+      } else {
+        netEl.textContent = '離線';
+        netEl.className = 'badge b-off';
+      }
+      const pend = db.records.filter(r => !r.synced).length;
+      const pendEl = document.getElementById('pendBadge');
+      pendEl.textContent = `待同步: ${pend}`;
+      pendEl.className = pend > 0 ? 'badge b-pend' : 'badge b-on';
+    }
+
+    function getMaxEndKm(excludeId = '') {
+      let maxVal = null;
+      for (const r of db.records) {
+        if (excludeId && r.id === excludeId) continue;
+        if (r.endKm !== '' && r.endKm !== null && !isNaN(Number(r.endKm))) {
+          const n = Number(r.endKm);
+          if (maxVal === null || n > maxVal) maxVal = n;
+        }
+      }
+      return maxVal;
+    }
+
+    function selectClient(name) {
+      document.getElementById('selectedClientVal').value = name;
+      document.getElementById('selectedClientDisplay').textContent = `目前選擇：${name || '尚未選擇'}`;
+      renderQuickClients();
+    }
+
+    function renderQuickClients() {
+      const kw = (document.getElementById('clientSearchInput').value || '').trim().toLowerCase();
+      const selected = document.getElementById('selectedClientVal').value;
+      const box = document.getElementById('quickClientList');
+
+      const filtered = db.clients.filter(c => !kw || String(c.name).toLowerCase().includes(kw));
+      if (filtered.length === 0) {
+        box.innerHTML = `<div class="quick-item" style="color:var(--muted);">找不到符合的客戶，可按右側「+ 新增至清單」</div>`;
+        return;
+      }
+
+      box.innerHTML = filtered.map(c => {
+        const isSel = c.name === selected;
+        return `
+          <div class="quick-item ${isSel ? 'selected' : ''}" onclick="selectClient('${escJs(c.name)}')">
+            <span>${escHtml(c.name)}</span>
+            <span>${isSel ? '✓' : '點選'}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addClientName(rawName) {
+      const name = String(rawName || '').trim();
+      if (!name) {
+        toast('請先輸入客戶名稱');
+        return false;
+      }
+      const exists = db.clients.some(c => c.name === name);
+      if (!exists) {
+        db.clients.unshift({
+          id: 'C_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          name: name,
+          synced: false
+        });
+        saveDb();
+      }
+      selectClient(name);
+      renderQuickClients();
+      renderCfgClients();
+
+      if (navigator.onLine && db.gasUrl) {
+        syncNow(true);
+      }
+      return true;
+    }
+
+    function addClientFromForm() {
+      const val = document.getElementById('clientSearchInput').value;
+      if (addClientName(val)) {
+        toast(`已新增並選取客戶：${val.trim()}`);
+      }
+    }
+
+    function addClientFromCfg() {
+      const inp = document.getElementById('cfgNewClientInput');
+      if (addClientName(inp.value)) {
+        inp.value = '';
+        toast('已新增客戶至本機清單');
+      }
+    }
+
+    function removeClient(id) {
+      db.clients = db.clients.filter(c => c.id !== id);
+      saveDb();
+      renderQuickClients();
+      renderCfgClients();
+    }
+
+    function renderCfgClients() {
+      const box = document.getElementById('cfgClientsContainer');
+      if (db.clients.length === 0) {
+        box.innerHTML = '<div style="color:var(--muted); font-size:13px;">尚無客戶資料</div>';
+        return;
+      }
+      box.innerHTML = db.clients.map(c => `
+        <div class="quick-item" style="border:1px solid var(--border); border-radius:8px; margin-bottom:6px; background:var(--bg);">
+          <span>${escHtml(c.name)} ${c.synced === false ? '<small style="color:#fbbf24;">(待同步)</small>' : ''}</span>
+          <button class="btn btn-danger btn-sm" onclick="removeClient('${escJs(c.id)}')">刪除</button>
+        </div>
+      `).join('');
+    }
+
+    function onDateOrEventsChanged(preselectedEvents = null) {
+      const dateKey = document.getElementById('dateInput').value || todayISO();
+      const events = Array.isArray(db.eventsByDate[dateKey]) ? db.eventsByDate[dateKey] : [];
+      const box = document.getElementById('dayEventsBox');
+
+      if (events.length === 0) {
+        box.innerHTML = `<div style="color:var(--muted); font-size:12px;">${dateKey} 本機快取尚無行事曆行程（有網路時可至「客戶/行事曆」按更新快取，或直接在下方手動輸入）</div>`;
+        if (preselectedEvents === null && !document.getElementById('reportInput').value.trim()) {
+          document.getElementById('reportInput').value = 'home;';
+        }
+        return;
+      }
+
+      const checkedSet = new Set(Array.isArray(preselectedEvents) ? preselectedEvents : []);
+      box.innerHTML = events.map((evTitle, idx) => {
+        const checked = checkedSet.has(evTitle) ? 'checked' : '';
+        return `
+          <label class="event-row">
+            <input type="checkbox" class="ev-cb" data-idx="${idx}" ${checked} onchange="rebuildReportFromChecks()" />
+            <span>${escHtml(evTitle)}</span>
+          </label>
+        `;
+      }).join('');
+
+      if (preselectedEvents !== null) {
+        rebuildReportFromChecks();
+      }
+    }
+
+    function rebuildReportFromChecks() {
+      const dateKey = document.getElementById('dateInput').value || todayISO();
+      const events = Array.isArray(db.eventsByDate[dateKey]) ? db.eventsByDate[dateKey] : [];
+      const boxes = document.querySelectorAll('.ev-cb');
+      const chosen = [];
+      boxes.forEach(cb => {
+        if (cb.checked) {
+          const idx = Number(cb.dataset.idx);
+          if (events[idx]) chosen.push(events[idx]);
+        }
+      });
+      document.getElementById('reportInput').value = 'home;' + chosen.map(t => `${t};`).join('');
+    }
+
+    function updateCalc() {
+      const sRaw = document.getElementById('startKmInput').value;
+      const eRaw = document.getElementById('endKmInput').value;
+      const el = document.getElementById('calcKmText');
+      if (sRaw === '' || eRaw === '') {
+        el.textContent = '--';
+        return;
+      }
+      const s = Number(sRaw);
+      const e = Number(eRaw);
+      if (isNaN(s) || isNaN(e)) {
+        el.textContent = '--';
+        return;
+      }
+      const diff = e - s;
+      el.textContent = `${diff} km`;
+      el.style.color = diff < 0 ? '#f87171' : '#38bdf8';
+    }
+
+    function resetForm() {
+      document.getElementById('editId').value = '';
+      document.getElementById('formTitle').textContent = '新增里程紀錄';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+      document.getElementById('dateInput').value = todayISO();
+      document.getElementById('clientSearchInput').value = '';
+      selectClient('');
+      const maxEnd = getMaxEndKm();
+      document.getElementById('startKmInput').value = maxEnd !== null ? maxEnd : '';
+      document.getElementById('endKmInput').value = '';
+      document.getElementById('reportInput').value = 'home;';
+      updateCalc();
+      onDateOrEventsChanged([]);
+    }
+
+    function saveRecord() {
+      const editId = document.getElementById('editId').value.trim();
+      const dateVal = document.getElementById('dateInput').value || todayISO();
+      const clientVal = (document.getElementById('selectedClientVal').value || document.getElementById('clientSearchInput').value || '').trim();
+      const startRaw = document.getElementById('startKmInput').value;
+      const endRaw = document.getElementById('endKmInput').value;
+      let reportText = document.getElementById('reportInput').value.trim();
+
+      if (!clientVal) {
+        toast('請先點選或新增拜訪客戶名');
+        return;
+      }
+      if (startRaw === '') {
+        toast('請輸入起始里程');
+        return;
+      }
+      if (!reportText) {
+        reportText = 'home;';
+      } else if (!reportText.startsWith('home;')) {
+        reportText = 'home;' + reportText;
+      }
+
+      const rec = {
+        id: editId || ('R_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+        date: dateVal,
+        client: clientVal,
+        startKm: Number(startRaw),
+        endKm: endRaw === '' ? '' : Number(endRaw),
+        reportText: reportText,
+        synced: false
+      };
+
+      if (editId) {
+        const idx = db.records.findIndex(r => r.id === editId);
+        if (idx >= 0) db.records[idx] = rec;
+        else db.records.unshift(rec);
+        toast('已更新本機紀錄');
+      } else {
+        db.records.unshift(rec);
+        toast('已儲存至本機（離線安全）');
+      }
+
+      saveDb();
+      resetForm();
+      renderRecords();
+      if (navigator.onLine && db.gasUrl) {
+        syncNow(true);
+      }
+    }
+
+    function editRecord(id) {
+      const r = db.records.find(x => x.id === id);
+      if (!r) return;
+      switchTab('entry');
+      document.getElementById('editId').value = r.id;
+      document.getElementById('formTitle').textContent = '編輯里程紀錄';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+      document.getElementById('dateInput').value = r.date || todayISO();
+      document.getElementById('clientSearchInput').value = r.client || '';
+      selectClient(r.client || '');
+      document.getElementById('startKmInput').value = r.startKm ?? '';
+      document.getElementById('endKmInput').value = r.endKm ?? '';
+      document.getElementById('reportInput').value = r.reportText || 'home;';
+      updateCalc();
+      onDateOrEventsChanged();
+    }
+
+    function toggleKeepDate(dateStr, checked) {
+      const set = new Set(db.keepDates);
+      if (checked) set.add(dateStr);
+      else set.delete(dateStr);
+      db.keepDates = Array.from(set);
+      saveDb();
+    }
+
+    function renderRecords() {
+      const box = document.getElementById('recordsListContainer');
+      document.getElementById('recCountText').textContent = String(db.records.length);
+
+      let sum = 0;
+      for (const r of db.records) {
+        if (r.endKm !== '' && r.endKm !== null && !isNaN(Number(r.endKm))) {
+          sum += (Number(r.endKm) - Number(r.startKm));
+        }
+      }
+      document.getElementById('recSumText').textContent = String(sum);
+
+      if (db.records.length === 0) {
+        box.innerHTML = '<div class="card" style="text-align:center; color:var(--muted);">目前無本機里程紀錄</div>';
+        return;
+      }
+
+      const keepSet = new Set(db.keepDates);
+      box.innerHTML = db.records.map(r => {
+        const hasEnd = r.endKm !== '' && r.endKm !== null && !isNaN(Number(r.endKm));
+        const diff = hasEnd ? (Number(r.endKm) - Number(r.startKm)) : null;
+        const isKept = keepSet.has(r.date);
+        return `
+          <div class="rec-card">
+            <div class="rec-head">
+              <span class="rec-title">${escHtml(r.date)}｜${escHtml(r.client)}</span>
+              <span class="rec-km">${diff !== null ? `${diff} km` : '未填結束'}</span>
+            </div>
+            <div class="rec-meta">
+              里程：${r.startKm} → ${hasEnd ? r.endKm : '？'}｜${r.synced ? '<span style="color:#4ade80;">已同步</span>' : '<span style="color:#fbbf24;">待同步</span>'}<br>
+              報表用：${escHtml(r.reportText || 'home;')}
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+              <label class="keep-check" style="margin:0;">
+                <input type="checkbox" ${isKept ? 'checked' : ''} onchange="toggleKeepDate('${escJs(r.date)}', this.checked)" />
+                <span>保留此日期</span>
+              </label>
+              <button class="btn btn-secondary btn-sm" onclick="editRecord('${escJs(r.id)}')">✏️ 編輯</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function saveGasUrl() {
+      db.gasUrl = document.getElementById('gasUrlInput').value.trim();
+      saveDb();
+      toast('已儲存 Apps Script 網址');
+    }
+
+    async function pullClients() {
+      if (!db.gasUrl) return toast('請先填入 Apps Script 網址');
+      if (!navigator.onLine) return toast('目前離線，無法拉取');
+      try {
+        const res = await fetch(`${db.gasUrl}?action=getClients`);
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.clients)) {
+          const map = new Map();
+          for (const c of db.clients) map.set(c.name, c);
+          for (const fc of data.clients) {
+            if (!map.has(fc.name)) map.set(fc.name, { id: fc.id, name: fc.name, synced: true });
+            else map.get(fc.name).synced = true;
+          }
+          db.clients = Array.from(map.values());
+          saveDb();
+          renderQuickClients();
+          renderCfgClients();
+          toast(`已更新 ${data.clients.length} 筆客戶`);
+        }
+      } catch {
+        toast('拉取客戶失敗');
+      }
+    }
+
+    async function pullCalendarEvents() {
+      if (!db.gasUrl) return toast('請先填入 Apps Script 網址');
+      if (!navigator.onLine) return toast('目前離線，無法更新行事曆快取');
+      try {
+        const res = await fetch(`${db.gasUrl}?action=getCalendarEvents`);
+        const data = await res.json();
+        if (data && data.ok && data.eventsByDate) {
+          db.eventsByDate = data.eventsByDate;
+          saveDb();
+          onDateOrEventsChanged();
+          toast('已將近期 Google 行事曆行程快取至本機');
+        } else {
+          toast('行事曆讀取失敗，請確認 GAS 權限');
+        }
+      } catch {
+        toast('行事曆快取更新失敗');
+      }
+    }
+
+    async function syncNow(silent = false) {
+      if (!db.gasUrl) {
+        if (!silent) toast('請先到「客戶/行事曆」填入 Apps Script 網址');
+        return;
+      }
+      if (!navigator.onLine) {
+        if (!silent) toast('目前離線，資料已留在本機');
+        return;
+      }
+
+      const unsyncedRecs = db.records.filter(r => !r.synced);
+      const unsyncedCli = db.clients.filter(c => c.synced === false);
+      if (unsyncedRecs.length === 0 && unsyncedCli.length === 0) {
+        if (!silent) toast('已是最新同步狀態');
+        return;
+      }
+
+      try {
+        const res = await fetch(db.gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'syncData',
+            records: unsyncedRecs,
+            newClients: unsyncedCli
+          })
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          const okIds = new Set(data.syncedIds || []);
+          db.records = db.records.map(r => okIds.has(r.id) ? { ...r, synced: true } : r);
+          db.clients = db.clients.map(c => ({ ...c, synced: true }));
+          if (Array.isArray(data.clients)) {
+            const map = new Map();
+            for (const c of db.clients) map.set(c.name, c);
+            for (const fc of data.clients) {
+              if (!map.has(fc.name)) map.set(fc.name, { id: fc.id, name: fc.name, synced: true });
+            }
+            db.clients = Array.from(map.values());
+          }
+          saveDb();
+          renderRecords();
+          renderQuickClients();
+          renderCfgClients();
+          if (!silent) toast('同步成功！已寫入 Google 試算表');
+        } else {
+          if (!silent) toast('同步失敗：' + ((data && data.error) || ''));
+        }
+      } catch {
+        if (!silent) toast('同步連線異常，資料仍留在本機');
+      }
+    }
+
+    async function transferToSheet2() {
+      if (!db.gasUrl) return toast('請先填入 Apps Script 網址');
+      if (!navigator.onLine) return toast('轉移至工作表2需要網路連線');
+
+      if (db.records.some(r => !r.synced)) {
+        await syncNow(true);
+      }
+
+      const keepSet = new Set(db.keepDates);
+      const localToRemoveIds = db.records.filter(r => !keepSet.has(r.date)).map(r => r.id);
+
+      if (!confirm(`確定要保留勾選的 ${db.keepDates.length} 個日期，並將其餘紀錄轉移到「工作表2」（同時清除本機 ${localToRemoveIds.length} 筆已轉移紀錄）嗎？`)) {
+        return;
+      }
+
+      try {
+        const res = await fetch(db.gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'archiveToSheet2',
+            keepDates: db.keepDates
+          })
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          const removeSet = new Set(localToRemoveIds);
+          db.records = db.records.filter(r => !removeSet.has(r.id));
+          saveDb();
+          resetForm();
+          renderRecords();
+          toast(`已完成轉移 ${data.movedCount || 0} 筆至工作表2，並清理本機已轉移紀錄`);
+        } else {
+          toast('轉移失敗：' + ((data && data.error) || ''));
+        }
+      } catch {
+        toast('轉移連線失敗');
+      }
+    }
+
+    function clearAllLocal() {
+      if (!confirm('確定要清除本機所有快取資料嗎？')) return;
+      Object.values(KEYS).forEach(k => localStorage.removeItem(k));
+      loadDb();
+      resetForm();
+      renderRecords();
+      renderQuickClients();
+      renderCfgClients();
+      toast('已清除本機資料');
+    }
+
+    function switchTab(t) {
+      document.getElementById('viewEntry').classList.toggle('hidden', t !== 'entry');
+      document.getElementById('viewList').classList.toggle('hidden', t !== 'list');
+      document.getElementById('viewCfg').classList.toggle('hidden', t !== 'cfg');
+      document.getElementById('tabEntry').classList.toggle('active', t === 'entry');
+      document.getElementById('tabList').classList.toggle('active', t === 'list');
+      document.getElementById('tabCfg').classList.toggle('active', t === 'cfg');
+    }
+
+    function escHtml(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function escJs(s) {
+      return String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    window.addEventListener('online', () => {
+      updateBadges();
+      if (db.gasUrl) {
+        syncNow(true);
+        pullCalendarEvents();
+      }
+    });
+    window.addEventListener('offline', updateBadges);
+
+    loadDb();
+    resetForm();
+    renderQuickClients();
+    renderCfgClients();
+    renderRecords();
+    updateBadges();
+    if (navigator.onLine && db.gasUrl) {
+      pullCalendarEvents();
+    }
+  </script>
+</body>
+</html>
