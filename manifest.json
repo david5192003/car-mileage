@@ -1,0 +1,9 @@
+{
+  "name": "汽車里程紀錄器 V2",
+  "short_name": "里程紀錄",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a"
+}

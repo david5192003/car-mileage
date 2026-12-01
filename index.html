@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22%E6%B1%BD%E8%BB%8A%E9%87%8C%E7%A8%8B%E7%B4%80%E9%8C%84%E5%99%A8%20V2%22%2C%22short_name%22%3A%22%E9%87%8C%E7%A8%8B%E7%B4%80%E9%8C%84%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230f172a%22%2C%22theme_color%22%3A%22%230f172a%22%7D" />
+  <link rel="manifest" href="./manifest.json" />
   <title>汽車里程紀錄器 V2（離線版）</title>
   <style>
     :root {
@@ -854,6 +854,12 @@
     updateBadges();
     if (navigator.onLine && db.gasUrl) {
       pullCalendarEvents();
+    }
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
     }
   </script>
 </body>
